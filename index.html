@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>传送带问题 · 交互课件</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+:root{
+  --background:#f8fafc;--foreground:#0f172a;--card:#ffffff;--border:#e2e8f0;
+  --muted-foreground:#64748b;--primary:#2563eb;--primary-foreground:#ffffff;
+  --code-foreground:#0f172a;--warning:#d97706;--error:#dc2626;--success:#16a34a;
+  --chart-1:#2563eb;--chart-2:#16a34a;--chart-3:#ea580c;--chart-4:#9333ea;--chart-5:#dc2626;--chart-6:#0891b2;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --background:#0b1120;--foreground:#f1f5f9;--card:#111827;--border:#1f2937;
+    --muted-foreground:#94a3b8;--primary:#3b82f6;--primary-foreground:#ffffff;
+    --code-foreground:#e2e8f0;--warning:#f59e0b;--error:#ef4444;--success:#22c55e;
+    --chart-1:#60a5fa;--chart-2:#4ade80;--chart-3:#fb923c;--chart-4:#c084fc;--chart-5:#f87171;--chart-6:#22d3ee;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;font-size:14px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px}
+.pbtn{border:1px solid var(--border);border-radius:10px;padding:6px 10px;font-size:12px;text-align:left;transition:.15s}
+.pbtn:hover{border-color:var(--primary)}
+.pbtn.on{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+.lab{font-size:12px;color:var(--muted-foreground);display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--primary)}
+.chart{width:100%;height:190px;display:block}
+.k{font-family:ui-monospace,monospace;color:var(--code-foreground)}
+.step{border-left:3px solid var(--border);padding:4px 10px;margin:6px 0;font-size:13px;transition:.2s}
+.step.on{border-color:var(--warning);background:color-mix(in srgb,var(--warning) 12%,transparent)}
+h3{font-weight:700;font-size:15px;margin-bottom:6px}
+.tag{font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--border);color:var(--muted-foreground)}
+</style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0">
+<div class="max-w-[1400px] mx-auto p-3 sm:p-5 space-y-4">
+
+<header class="flex flex-wrap items-end justify-between gap-2">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold">传送带问题 · 从第一性原理到全图像</h1>
+    <p class="text-[var(--muted-foreground)] text-sm">一个核心：<b>相对运动定摩擦</b>；一个临界：<b>共速</b>；一个判据：<b>μ 与 tanθ</b>；一个能量账：<b>Q = f·Δx<sub>相对</sub></b></p>
+  </div>
+  <div class="text-xs text-[var(--muted-foreground)]">拖动 3D 视图可旋转 · 滚轮缩放</div>
+</header>
+
+<!-- 题型 -->
+<section class="card p-3">
+  <div class="flex flex-wrap gap-4">
+    <div class="min-w-0 flex-1"><div class="text-xs font-bold mb-1">Ⅰ 水平传送带</div><div id="pH" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
+    <div class="min-w-0 flex-1"><div class="text-xs font-bold mb-1">Ⅱ 倾斜传送带</div><div id="pT" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
+  </div>
+</section>
+
+<div class="grid lg:grid-cols-[1.5fr_1fr] gap-4">
+  <!-- 动画 -->
+  <section class="card p-3 space-y-2 min-w-0">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="font-bold" id="title">—</div>
+      <div class="flex gap-2 items-center text-xs">
+        <button id="play" class="pbtn on">▶ 播放</button>
+        <button id="reset" class="pbtn">⟲ 重置</button>
+        <select id="spd" class="pbtn bg-[var(--card)]"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <button id="view" class="pbtn">视角: 3D</button>
+      </div>
+    </div>
+    <canvas id="scene" class="w-full rounded-lg" style="height:330px;cursor:grab;background:color-mix(in srgb,var(--foreground) 4%,transparent)"></canvas>
+    <input id="tline" type="range" min="0" max="1000" value="0">
+    <div id="live" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs"></div>
+  </section>
+
+  <!-- 受力 + 过程 -->
+  <section class="space-y-4 min-w-0">
+    <div class="card p-3">
+      <div class="flex justify-between items-center"><h3>受力分析（实时）</h3><span id="phase" class="tag">—</span></div>
+      <div class="grid grid-cols-[180px_1fr] gap-3 items-center">
+        <canvas id="fbd" style="width:180px;height:180px"></canvas>
+        <div id="fbdtxt" class="text-[13px] space-y-1"></div>
+      </div>
+    </div>
+    <div class="card p-3">
+      <h3>过程分析（随动画高亮）</h3>
+      <div id="steps"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 参数 -->
+<section class="card p-3">
+  <div class="flex justify-between items-center mb-2"><h3>参数（改动即重新计算 · 取 g = 10 m/s²）</h3><span class="text-xs text-[var(--muted-foreground)]">沿带向右/向上为正；传送带速度 u &lt; 0 表示向左/向下运行</span></div>
+  <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" id="params"></div>
+</section>
+
+<!-- 图像 -->
+<section class="space-y-2">
+  <h2 class="text-xl font-bold">时间图像（竖线 = 当前时刻）</h2>
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3" id="charts"></div>
+</section>
+
+<!-- 方法论 -->
+<section class="grid md:grid-cols-2 xl:grid-cols-3 gap-4" id="theory"></section>
+
+</div>
+<script>
+
+const g=10;
+const PRESETS=[
+ {grp:'H',name:'H1 静止放上·先加速后匀速',P:{th:0,u:4,v0:0,mu:0.4,L:8,m:1,top:0},key:'v<u → 滑动摩擦向前，a=μg；共速后水平无相对运动趋势，f 突变为 0。'},
+ {grp:'H',name:'H2 带长不足·一直加速',P:{th:0,u:4,v0:0,mu:0.4,L:1.5,m:1,top:0},key:'先算加速到共速所需位移 u²/2μg，与 L 比较；若 > L 则全程加速。'},
+ {grp:'H',name:'H3 v₀>u·先减速后匀速',P:{th:0,u:2,v0:6,mu:0.5,L:8,m:1,top:0},key:'v>u，物块相对带向前滑 → f 向后，减速到共速后匀速。'},
+ {grp:'H',name:'H4 逆向冲上·折返',P:{th:0,u:-2,v0:4,mu:0.4,L:6,m:1,top:0},key:'反向运动全程 f 方向不变，a 恒定：减速→0→反向加速；返回速度 = min(v₀,|u|)。'},
+ {grp:'T',name:'T1 向下送·μ≥tanθ',P:{th:37,u:-7,v0:0,mu:1,L:10,m:1,top:1},key:'先 a₁=g(sinθ+μcosθ)；共速后 μ≥tanθ，静摩擦 f=mg sinθ 沿斜面向上，一起匀速。'},
+ {grp:'T',name:'T2 向下送·μ<tanθ（经典）',P:{th:37,u:-10,v0:0,mu:0.5,L:16,m:1,top:1},key:'共速后静摩擦不够，物块超越传送带：f 方向突变为沿斜面向上，a₂=g(sinθ−μcosθ)。'},
+ {grp:'T',name:'T3 向上送·μ>tanθ',P:{th:37,u:4,v0:0,mu:1,L:8,m:1,top:0},key:'底端轻放，a=g(μcosθ−sinθ) 向上加速；共速后静摩擦平衡重力分量，匀速上行。'},
+ {grp:'T',name:'T4 冲上向上送·μ<tanθ',P:{th:37,u:4,v0:8,mu:0.5,L:8,m:1,top:0},key:'v>u：f 向下 a₁=−g(sinθ+μcosθ)；共速后 f 反向向上 a₂=−g(sinθ−μcosθ)，继续减速、到最高点后滑回。'},
+];
+const PDEF=[['th','倾角 θ (°)',0,45,1],['u','带速 u (m/s)',-10,10,0.5],['v0','初速 v₀ (m/s)',-10,10,0.5],['mu','动摩擦因数 μ',0.05,1.2,0.05],['L','带长 L (m)',1,20,0.5],['m','质量 m (kg)',0.5,5,0.5],['top','起点 0=底/左 1=顶/右',0,1,1]];
+
+function sim(P){
+ const th=P.th*Math.PI/180,s=Math.sin(th),c=Math.cos(th),m=P.m,N=m*g*c,fm=P.mu*N,u=P.u,L=P.L;
+ let x=P.top?L:0,x0=x,v=P.v0,t=0,Q=0,Wm=0,Wf=0,If=0,IG=0;const dt=0.0005,R=[],segs=[];let k=0,end='timeout',cur=null;
+ const Ep0=0;
+ while(t<14){
+  const vr=v-u;let f,a,st;
+  if(Math.abs(vr)<1e-9){const fr=m*g*s; if(Math.abs(fr)<=fm+1e-12){f=fr;a=0;st=0}else{f=fm*Math.sign(fr);a=f/m-g*s;st=Math.sign(f)}}
+  else{f=-fm*Math.sign(vr);a=f/m-g*s;st=Math.sign(f)}
+  if(!cur||cur.st!==st){if(cur){cur.t1=t;cur.x1=x;cur.v1=v}cur={st,t0:t,x0:x,v0:v,a,f};segs.push(cur)}
+  if(k%10===0)R.push({t,x,v,a,f,N,xb:u*t,dx:(x-x0)-u*t,p:m*v,Ek:.5*m*v*v,Ep:m*g*s*(x-x0),Q,Wm,Wf,If,IG,Ig:-m*g*s*t,st});
+  let vn=v+a*dt; if(st!==0&&(v-u)*(vn-u)<0)vn=u;
+  const xn=x+(v+vn)/2*dt;
+  Q+=fm*Math.abs(((v+vn)/2)-u)*dt*(st!==0?1:0);Wm+=f*u*dt;Wf+=f*(v+vn)/2*dt;If+=f*dt;IG+=-m*g*s*dt;
+  v=vn;x=xn;t+=dt;k++;
+  if(x>L){end='right';break} if(x<0){end='left';break}
+ }
+ cur.t1=t;cur.x1=Math.min(L,Math.max(0,x));cur.v1=v;
+ R.push({t,x:Math.min(L,Math.max(0,x)),v,a:R[R.length-1].a,f:R[R.length-1].f,N,xb:u*t,dx:(x-x0)-u*t,p:m*v,Ek:.5*m*v*v,Ep:m*g*s*(x-x0),Q,Wm,Wf,If,IG,Ig:-m*g*s*t,st:R[R.length-1].st});
+ let mn=0,mx=0;R.forEach(r=>{mn=Math.min(mn,r.dx);mx=Math.max(mx,r.dx)});
+ return{R,segs:segs.filter(q=>q.t1-q.t0>1e-3),end,T:t,s,c,N,fm,scratch:Math.min(mx-mn,2*L)};
+}
+
+const f2=x=>(Math.abs(x)<5e-4?0:x).toFixed(2);
+function dirW(sg,th){return th>0?(sg>0?'沿斜面向上':'沿斜面向下'):(sg>0?'向右':'向左')}
+function stepsHTML(S,P){
+ const th=P.th,out=[];
+ S.segs.forEach((q,i)=>{
+  const dt=q.t1-q.t0,dxs=q.x1-q.x0;let why;
+  if(q.st===0)why=`物块与传送带<b>共速</b>（v=${f2(P.u)}），无相对滑动。${th>0?`需静摩擦 f=mg sinθ=${f2(P.m*g*S.s)} N ≤ μmg cosθ=${f2(S.fm)} N，可维持`:'水平方向无相对运动趋势，f=0'} → 匀速。`;
+  else{const rel=q.v0-P.u, rd=Math.abs(rel)>1e-6?dirW(Math.sign(rel),th):(q.st>0?dirW(-1,th):dirW(1,th));
+   why=`物块相对传送带${Math.abs(rel)>1e-6?'':'有'}向<b>${rd.replace('沿斜面','')}</b>${Math.abs(rel)>1e-6?'滑动':'滑动趋势且静摩擦不足'} → 滑动摩擦 f=μmg${th>0?'cosθ':''}=${f2(S.fm)} N，<b>${dirW(q.st,th)}</b>。<br>a = ${th>0?(q.st>0?'g(μcosθ − sinθ)':'−g(sinθ + μcosθ)'):(q.st>0?'μg':'−μg')} = <span class="k">${f2(q.a)} m/s²</span>`;}
+  out.push(`<div class="step" data-t0="${q.t0}" data-t1="${q.t1}"><b>阶段 ${i+1}</b> <span class="tag">${f2(q.t0)}–${f2(q.t1)} s</span><br>${why}<br><span class="text-[var(--muted-foreground)]">v: ${f2(q.v0)} → ${f2(q.v1)} m/s，Δt=${f2(dt)} s，位移 ${f2(dxs)} m</span></div>`);
+ });
+ const r=S.R[S.R.length-1],e={right:th>0?'从顶端离开':'从右端离开',left:th>0?'从底端离开':'从左端离开',timeout:'始终留在带上'}[S.end];
+ out.push(`<div class="step" data-t0="${S.T-0.01}" data-t1="99"><b>结局</b>：${e}，末速度 ${f2(r.v)} m/s，用时 ${f2(S.T)} s。<br>摩擦生热 Q=${f2(r.Q)} J，电动机多做功 W=${f2(r.Wm)} J = ΔE<sub>k</sub>(${f2(r.Ek-.5*P.m*P.v0*P.v0)}) + ΔE<sub>p</sub>(${f2(r.Ep)}) + Q ✓<br>划痕长度 ${f2(S.scratch)} m</div>`);
+ return out.join('');
+}
+
+const THEORY=[
+['① 第一性原理：摩擦只认“相对”','<p>滑动摩擦方向 ⟂ 不看地面，只看<b>物块相对传送带</b>的速度 <span class="k">v<sub>rel</sub>=v<sub>物</sub>−v<sub>带</sub></span>，f 与 v<sub>rel</sub> 反向，大小 μN。</p><p class="mt-1">若 v<sub>rel</sub>=0：先假设一起运动，求出“所需静摩擦” f<sub>需</sub>，再与 f<sub>max</sub>=μN 比较 —— 够则共速，不够则重新滑动。</p>'],
+['② 解题四步法','<ol class="list-decimal pl-5 space-y-1"><li><b>比速度</b>：v<sub>物</sub> 与 v<sub>带</sub> 的大小与方向 → 定 f 方向。</li><li><b>求加速度</b>：沿带方向牛二，<span class="k">ma = ±μmg cosθ − mg sinθ</span>。</li><li><b>找临界</b>：算到共速所需时间/位移，与带长 L 比较，决定是否先离开。</li><li><b>判后续</b>：共速后比较 μ 与 tanθ（水平带 f=0），确定匀速还是继续加速。</li></ol>'],
+['③ 临界点 = 共速 = 摩擦突变','<p>共速瞬间摩擦力可能发生三种突变：</p><ul class="list-disc pl-5 space-y-1"><li><b>有→无</b>：水平带，滑动摩擦 → 0。</li><li><b>滑动→静</b>：倾斜带 μ≥tanθ，f 突变为 mg sinθ。</li><li><b>方向反转</b>：倾斜带 μ&lt;tanθ，f 反向，a 由 g(sinθ+μcosθ) 变为 g(sinθ−μcosθ)。</li></ul><p class="mt-1">v-t 图上表现为<b>折点</b>（斜率突变），a-t、f-t 图上表现为<b>台阶</b>。</p>'],
+['④ 能量账本','<p><span class="k">Q = f<sub>滑</sub>·Δx<sub>相对</sub></span>（只有滑动阶段生热）</p><p><span class="k">W<sub>电</sub> = f·x<sub>带</sub> = ΔE<sub>k</sub> + ΔE<sub>p</sub> + Q</span></p><p class="mt-1">经典结论（水平、轻放、能共速）：<br>E<sub>k</sub>=Q=½mu²，W<sub>电</sub>=mu²，物块位移恰为带位移的一半。</p><p class="mt-1">摩擦对物块做的功 W<sub>f</sub>=f·x<sub>物</sub>，对带做的功 −f·x<sub>带</sub>，两者之和 = −Q。</p>'],
+['⑤ 动量与冲量','<p><span class="k">I<sub>f</sub> + I<sub>G∥</sub> = Δp</span>，其中 I<sub>G∥</sub>=−mg sinθ·t。</p><p class="mt-1">p-t 图的斜率 = 合力；I<sub>f</sub>-t 图斜率 = f，共速后水平带 I<sub>f</sub> 不再变化，倾斜带则与 I<sub>G</sub> 等速反向增长（相互抵消，p 不变）。</p>'],
+['⑥ 图像读法与易错点','<ul class="list-disc pl-5 space-y-1"><li>v-t 图：物块线与带线围成的面积 = 相对位移（生热的依据）。</li><li><b>划痕 ≠ 相对路程</b>：往返滑动时划痕会重叠，划痕长 = Δx 的最大跨度（且 ≤ 带周长）。</li><li>逆向冲上时 f 方向始终不变，加速度恒定，返回速度 = min(v₀,|u|)。</li><li>倾斜带一定先判断 μ 与 tanθ —— 它决定“共速后”的命运。</li></ul>'],
+];
+
+const $=id=>document.getElementById(id);
+let P={...PRESETS[5].P},S,tc=0,playing=true,yaw=-0.5,pitch=0.35,zoom=1,is3D=true,cur=5;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';
+let C={};function colors(){C={fg:css('--foreground'),mu:css('--muted-foreground'),bd:css('--border'),pr:css('--primary'),c:[1,2,3,4,5,6].map(i=>css('--chart-'+i)),er:css('--error'),ok:css('--success'),wa:css('--warning')}}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);return[x,r.width,r.height]}
+function arrow(x,a,b,c,d,col,lab,w=2.5){const an=Math.atan2(d-b,c-a),l=Math.hypot(c-a,d-b);if(l<2)return;x.strokeStyle=x.fillStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke();x.beginPath();x.moveTo(c,d);x.lineTo(c-9*Math.cos(an-.4),d-9*Math.sin(an-.4));x.lineTo(c-9*Math.cos(an+.4),d-9*Math.sin(an+.4));x.fill();if(lab){x.font='bold 12px sans-serif';x.fillText(lab,c+6*Math.cos(an)+3,d+6*Math.sin(an)+4)}}
+const idx=t=>Math.max(0,Math.min(S.R.length-1,Math.round(t/0.005)));
+
+/* ---------- 3D scene ---------- */
+function drawScene(){
+ const[x,W,H]=fit($('scene')),r=S.R[idx(tc)],L=P.L,th=P.th*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th);
+ const rr=Math.max(.18,L*.03),w=rr*5,b=Math.max(.35,Math.min(.9,L*.07)),hb=b*.75,wb=w*.55;
+ const yw=is3D?yaw:0,pt=is3D?pitch:0,sc=Math.min(W*.85/(L*cs+4*rr+.5),H*.7/(L*sn+4*rr+.5))*zoom;
+ const P3=(s,h,z)=>{const X=(s-L/2)*cs-h*sn,Y=(s-L/2)*sn+h*cs,x1=X*Math.cos(yw)+z*Math.sin(yw),z1=-X*Math.sin(yw)+z*Math.cos(yw);return[W/2+x1*sc,H*.55-(Y*Math.cos(pt)-z1*Math.sin(pt))*sc,Y*Math.sin(pt)+z1*Math.cos(pt)]};
+ const poly=(pts,fill,stroke)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=1.2;x.stroke()}};
+ const loop=z=>{const a=[];for(let i=0;i<=16;i++){const q=Math.PI/2-i*Math.PI/16;a.push(P3(L+rr*Math.cos(q),-rr+rr*Math.sin(q),z))}for(let i=0;i<=16;i++){const q=-Math.PI/2-i*Math.PI/16;a.push(P3(rr*Math.cos(q),-rr+rr*Math.sin(q),z))}return a};
+ const zf=Math.sin(yw)>0?-w/2:w/2; // near side
+ // ground
+ x.setLineDash([4,4]);x.strokeStyle=C.bd;x.beginPath();const g1=P3(0,-2*rr-.15,0),g2=P3(L,-2*rr-.15,0);x.moveTo(g1[0]-20,Math.max(g1[1],g2[1])+(is3D?0:0));x.lineTo(g2[0]+20,Math.max(g1[1],g2[1]));x.stroke();x.setLineDash([]);
+ poly(loop(-zf),'rgba(100,110,130,.35)',C.bd);
+ poly([P3(0,0,-w/2),P3(L,0,-w/2),P3(L,0,w/2),P3(0,0,w/2)],'rgba(60,70,90,.55)',C.bd);
+ // moving stripes
+ const d=Math.max(.3,L/16),off=((r.xb%d)+d)%d;x.strokeStyle='rgba(255,210,80,.8)';x.lineWidth=2;
+ for(let s=off;s<L;s+=d){const a=P3(s,0,-w/2),c=P3(s,0,w/2);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(c[0],c[1]);x.stroke()}
+ // rollers
+ [0,L].forEach(s0=>{const ang=r.xb/rr;[-zf,zf].forEach((z,j)=>{const c=[];for(let i=0;i<24;i++){const q=i/24*Math.PI*2;c.push(P3(s0+rr*Math.cos(q),-rr+rr*Math.sin(q),z))}poly(c,j?'rgba(150,160,180,.9)':'rgba(120,130,150,.6)',C.fg);if(j){x.strokeStyle=C.fg;x.lineWidth=1.5;for(let k=0;k<3;k++){const q=-ang+k*2.094,a=P3(s0,-rr,z),e=P3(s0+rr*Math.cos(q),-rr+rr*Math.sin(q),z);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(e[0],e[1]);x.stroke()}}})});
+ const nl=loop(zf);x.strokeStyle=C.mu;x.lineWidth=1.5;x.beginPath();nl.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();x.stroke();
+ // block (cube, painter sort)
+ const s1=r.x-b/2,s2=r.x+b/2,V=[[s1,0,-wb/2],[s2,0,-wb/2],[s2,hb,-wb/2],[s1,hb,-wb/2],[s1,0,wb/2],[s2,0,wb/2],[s2,hb,wb/2],[s1,hb,wb/2]].map(v=>P3(...v));
+ const F=[[0,1,2,3,.55],[4,5,6,7,.95],[0,1,5,4,.4],[3,2,6,7,1],[0,3,7,4,.7],[1,2,6,5,.8]];
+ F.map(f=>({f,z:(V[f[0]][2]+V[f[1]][2]+V[f[2]][2]+V[f[3]][2])/4})).sort((a,b)=>a.z-b.z).forEach(({f})=>poly(f.slice(0,4).map(i=>V[i]),`rgba(${r.st?'230,90,70':'60,170,120'},${f[4]})`,'rgba(0,0,0,.5)'));
+ // forces
+ const o=P3(r.x,hb/2,0),k=L*.13/(P.m*g),toS=(dx,dy)=>{const X=dx,Y=dy;return[o[0]+(X*Math.cos(yw))*sc,o[1]-(Y*Math.cos(pt)-(-X*Math.sin(yw))*Math.sin(pt))*sc]};
+ let e=toS(0,-P.m*g*k);arrow(x,o[0],o[1],e[0],e[1],C.c[0],'G');
+ e=toS(-sn*S.N*k,cs*S.N*k);arrow(x,o[0],o[1],e[0],e[1],C.c[1],'N');
+ if(Math.abs(r.f)>1e-6){e=toS(cs*r.f*k,sn*r.f*k);arrow(x,o[0],o[1],e[0],e[1],C.c[2],r.st?'f滑':'f静')}
+ const vy=P3(r.x,hb+.25,0);if(Math.abs(r.v)>.01){const ve=toS(cs*r.v*L*.03,sn*r.v*L*.03+0);arrow(x,vy[0],vy[1],vy[0]+(ve[0]-o[0]),vy[1]+(ve[1]-o[1]),C.wa,'v',2)}
+ x.fillStyle=C.fg;x.font='13px ui-monospace,monospace';x.fillText(`t = ${r.t.toFixed(2)} s   v物 = ${f2(r.v)}   v带 = ${f2(P.u)} m/s`,10,20);
+ x.fillStyle=C.mu;x.font='12px sans-serif';x.fillText(`θ=${P.th}°  μ=${P.mu}  tanθ=${Math.tan(th).toFixed(2)}  ${P.th>0?(P.mu>=Math.tan(th)?'μ≥tanθ':'μ<tanθ'):''}`,10,38);
+}
+
+/* ---------- FBD ---------- */
+function drawFBD(){
+ const[x,W,H]=fit($('fbd')),r=S.R[idx(tc)],th=P.th*Math.PI/180,cx=W/2,cy=H/2,mg=P.m*g,k=60/mg;
+ x.save();x.translate(cx,cy);x.strokeStyle=C.bd;x.beginPath();x.moveTo(-90*Math.cos(th),18+90*Math.sin(th));x.lineTo(90*Math.cos(th),18-90*Math.sin(th));x.stroke();
+ x.rotate(-th);x.fillStyle=r.st?'rgba(230,90,70,.8)':'rgba(60,170,120,.8)';x.fillRect(-18,-14,36,28);x.restore();
+ const ar=(dx,dy,c,l)=>arrow(x,cx,cy,cx+dx*k,cy-dy*k,c,l);
+ if(th>0){x.setLineDash([3,3]);arrow(x,cx,cy,cx-mg*Math.sin(th)*Math.cos(th)*k,cy+mg*Math.sin(th)*Math.sin(th)*k,C.mu,'',1.2);arrow(x,cx,cy,cx+mg*Math.cos(th)*Math.sin(th)*k,cy+mg*Math.cos(th)*Math.cos(th)*k,C.mu,'',1.2);x.setLineDash([])}
+ ar(0,-mg,C.c[0],'G');ar(-Math.sin(th)*S.N,Math.cos(th)*S.N,C.c[1],'N');
+ if(Math.abs(r.f)>1e-6)ar(Math.cos(th)*r.f,Math.sin(th)*r.f,C.c[2],'f');
+ const Fn=P.m*r.a;$('fbdtxt').innerHTML=`<div><b style="color:${C.c[0]}">G</b> = mg = ${f2(mg)} N</div><div><b style="color:${C.c[1]}">N</b> = mg cosθ = ${f2(S.N)} N</div><div><b style="color:${C.c[2]}">f</b> = ${f2(r.f)} N <span class="tag">${r.st?'滑动摩擦 μN':(Math.abs(r.f)>1e-6?'静摩擦 (≤μN='+f2(S.fm)+')':'无摩擦')}</span></div>${th>0?`<div class="text-[var(--muted-foreground)]">mg sinθ = ${f2(mg*Math.sin(th))} N（虚线为分解）</div>`:''}<div>合力 F = f − mg sinθ = <b>${f2(Fn)} N</b></div><div>a = F/m = <b class="k">${f2(r.a)} m/s²</b></div>`;
+ $('phase').textContent=r.st?'相对滑动':'共速';
+}
+
+/* ---------- charts ---------- */
+const CH=[
+ ['v–t 图（阴影面积 = 相对位移）','m/s',[['v','v物',0],[()=>P.u,'v带',1,1]],1],
+ ['a–t 图（台阶 = 摩擦突变）','m/s²',[['a','a',2]]],
+ ['f–t 图（摩擦力）','N',[['f','f',3],[()=>S.fm,'+μN',5,1],[()=>-S.fm,'−μN',5,1]]],
+ ['x–t 图（对地位移）','m',[[r=>r.x-S.R[0].x,'x物',0],['xb','x带',1,1],['dx','Δx相对',4]]],
+ ['p–t 图（动量）','kg·m/s',[['p','p=mv',0]]],
+ ['冲量–t 图（I_f + I_G = Δp）','N·s',[['If','I摩擦',2],['Ig','I重力∥',3],[r=>r.p-S.R[0].p,'Δp',0,1]]],
+ ['能量–t 图','J',[['Ek','Ek',0],['Ep','ΔEp',1],['Q','Q 热',4],[r=>r.Ek-S.R[0].Ek+r.Ep,'ΔE机',5,1]]],
+ ['功–t 图（W电 = ΔE机 + Q）','J',[['Wm','W电',2],['Wf','W摩擦→物',3],['Q','Q',4,1]]],
+ ['功率–t 图','W',[[r=>r.f*r.v,'P摩擦(对物)',3],[r=>r.f*P.u,'P电机',2]]],
+];
+function mkCharts(){$('charts').innerHTML=CH.map((c,i)=>`<div class="card p-2"><div class="text-xs font-bold px-1">${c[0]}</div><canvas class="chart" id="ch${i}"></canvas></div>`).join('')}
+const val=(k,r)=>typeof k==='function'?k(r):r[k];
+function drawChart(i){
+ const[cfg,unit,ser,shade]=[CH[i][0],CH[i][1],CH[i][2],CH[i][3]],[x,W,H]=fit($('ch'+i)),R=S.R,st=Math.max(1,Math.floor(R.length/500));
+ let lo=0,hi=0;ser.forEach(s=>R.forEach(r=>{const v=val(s[0],r);lo=Math.min(lo,v);hi=Math.max(hi,v)}));if(hi-lo<1e-6){hi+=1;lo-=1}const pd=(hi-lo)*.1;hi+=pd;lo-=pd;
+ const l=44,rt=W-8,tp=22,bt=H-20,X=t=>l+(rt-l)*t/S.T,Y=v=>bt-(bt-tp)*(v-lo)/(hi-lo);
+ x.font='11px sans-serif';x.strokeStyle=C.bd;x.fillStyle=C.mu;x.lineWidth=1;
+ for(let j=0;j<=4;j++){const v=lo+(hi-lo)*j/4,y=Y(v);x.globalAlpha=.4;x.beginPath();x.moveTo(l,y);x.lineTo(rt,y);x.stroke();x.globalAlpha=1;x.fillText(v.toFixed(1),4,y+4)}
+ for(let j=0;j<=5;j++){const t=S.T*j/5;x.fillText(t.toFixed(1),X(t)-8,H-5)}
+ x.strokeStyle=C.fg;x.beginPath();x.moveTo(l,Y(0));x.lineTo(rt,Y(0));x.stroke();x.fillText(unit+'  / t(s)',rt-70,tp-8);
+ S.segs.forEach(q=>{if(q.t0>0){x.strokeStyle=C.wa;x.setLineDash([2,3]);x.beginPath();x.moveTo(X(q.t0),tp);x.lineTo(X(q.t0),bt);x.stroke();x.setLineDash([])}});
+ if(shade){x.fillStyle='rgba(240,160,60,.22)';x.beginPath();x.moveTo(X(0),Y(R[0].v));for(let j=0;j<R.length;j+=st)x.lineTo(X(R[j].t),Y(R[j].v));for(let j=R.length-1;j>=0;j-=st)x.lineTo(X(R[j].t),Y(P.u));x.fill()}
+ const ri=idx(tc);let lx=l+4;
+ ser.forEach(s=>{const col=C.c[s[2]];x.strokeStyle=col;x.lineWidth=2;x.setLineDash(s[3]?[5,4]:[]);x.beginPath();for(let j=0;j<R.length;j+=st){const p=[X(R[j].t),Y(val(s[0],R[j]))];j?x.lineTo(...p):x.moveTo(...p)}const e=R[R.length-1];x.lineTo(X(e.t),Y(val(s[0],e)));x.stroke();x.setLineDash([]);
+  const v=val(s[0],R[ri]);x.fillStyle=col;x.beginPath();x.arc(X(R[ri].t),Y(v),3.5,0,7);x.fill();const lab=`${s[1]} ${f2(v)}`;x.fillText(lab,lx,tp-8);lx+=x.measureText(lab).width+10});
+ x.strokeStyle=C.er;x.lineWidth=1;x.beginPath();x.moveTo(X(R[ri].t),tp);x.lineTo(X(R[ri].t),bt);x.stroke();
+}
+
+/* ---------- UI ---------- */
+function liveBox(){const r=S.R[idx(tc)];$('live').innerHTML=[['t',r.t,'s'],['x',r.x,'m'],['v',r.v,'m/s'],['a',r.a,'m/s²'],['Δx相对',r.dx,'m'],['Q',r.Q,'J']].map(a=>`<div class="card px-2 py-1"><div class="text-[var(--muted-foreground)]">${a[0]}</div><div class="k tabular-nums">${f2(a[1])} ${a[2]}</div></div>`).join('');
+ document.querySelectorAll('.step').forEach(e=>e.classList.toggle('on',tc>=+e.dataset.t0&&tc<+e.dataset.t1+1e-9));}
+function frame(){drawScene();drawFBD();CH.forEach((_,i)=>drawChart(i));liveBox();$('tline').value=Math.round(tc/S.T*1000)}
+function recompute(){S=sim(P);tc=Math.min(tc,S.T);$('steps').innerHTML=(cur>=0?`<div class="text-[13px] mb-2 p-2 rounded-lg" style="background:color-mix(in srgb,var(--primary) 10%,transparent)">💡 ${PRESETS[cur].key}</div>`:'')+stepsHTML(S,P);$('title').textContent=cur>=0?PRESETS[cur].name:'自定义参数';frame()}
+function loadPreset(i){cur=i;P={...PRESETS[i].P};tc=0;playing=true;$('play').textContent='⏸ 暂停';syncParams();document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===i));recompute()}
+function syncParams(){PDEF.forEach(d=>{$('in_'+d[0]).value=P[d[0]];$('o_'+d[0]).textContent=P[d[0]]})}
+PRESETS.forEach((p,i)=>$(p.grp==='H'?'pH':'pT').insertAdjacentHTML('beforeend',`<button class="pbtn" data-p="${i}">${p.name}</button>`));
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>loadPreset(+b.dataset.p));
+$('params').innerHTML=PDEF.map(d=>`<label><div class="lab"><span>${d[1]}</span><b id="o_${d[0]}" class="k"></b></div><input id="in_${d[0]}" type="range" min="${d[2]}" max="${d[3]}" step="${d[4]}"></label>`).join('');
+PDEF.forEach(d=>$('in_'+d[0]).oninput=e=>{P[d[0]]=+e.target.value;$('o_'+d[0]).textContent=P[d[0]];cur=-1;document.querySelectorAll('[data-p]').forEach(b=>b.classList.remove('on'));tc=0;recompute()});
+$('theory').innerHTML=THEORY.map(t=>`<div class="card p-4 text-[13px] leading-relaxed"><h3>${t[0]}</h3>${t[1]}</div>`).join('');
+$('play').onclick=()=>{if(tc>=S.T)tc=0;playing=!playing;$('play').textContent=playing?'⏸ 暂停':'▶ 播放'};
+$('reset').onclick=()=>{tc=0;frame()};
+$('view').onclick=()=>{is3D=!is3D;$('view').textContent='视角: '+(is3D?'3D':'2D 侧视');frame()};
+$('tline').oninput=e=>{tc=e.target.value/1000*S.T;playing=false;$('play').textContent='▶ 播放';frame()};
+const sc=$('scene');let drag=null;sc.onpointerdown=e=>{drag=[e.clientX,e.clientY];sc.setPointerCapture(e.pointerId)};sc.onpointerup=()=>drag=null;
+sc.onpointermove=e=>{if(!drag||!is3D)return;yaw+=(e.clientX-drag[0])*.01;pitch=Math.max(-.2,Math.min(1.3,pitch+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];if(!playing)frame()};
+sc.onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.1:.9)));if(!playing)frame()};
+let last=performance.now();function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing){tc+=dt*+$('spd').value;if(tc>=S.T){tc=S.T;playing=false;$('play').textContent='▶ 播放'}frame()}requestAnimationFrame(tick)}
+colors();mkCharts();loadPreset(5);requestAnimationFrame(tick);
+addEventListener('resize',frame);addEventListener('themechange',()=>{colors();frame()});
+</script>
+</body>
+</html>
